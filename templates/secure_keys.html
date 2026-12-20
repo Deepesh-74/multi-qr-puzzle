@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Receiver keys &mdash; Multi-QR Transfer Lab{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block head %}
+<style>
+  .codebox {
+    margin: 0 0 var(--s4);
+    padding: var(--s4);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: var(--step-1);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 280px;
+    overflow: auto;
+  }
+  .key-block + .key-block { margin-top: var(--s5); }
+  .key-block label { display: block; margin-bottom: var(--s2); font-weight: 600; }
+</style>
+{% endblock %}
+{% block content %}
+  <a class="crumb" href="{{ url_for('home') }}">&larr; Overview</a>
+  <header class="page-head">
+    <span class="eyebrow">Secure transfer &middot; step 01</span>
+    <h1>Create a receiver key pair</h1>
+    <p class="lede">The sender encrypts to your public bundle. Only your private bundle can open the file, so keep it off the QR codes and off any shared screen.</p>
+  </header>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" class="panel">
+    <div class="panel-head">
+      <h2>Key generator</h2>
+      <span class="tag accent">X25519 + Ed25519</span>
+    </div>
+    <p class="muted small" style="margin-bottom: var(--s4);">Keys are generated in memory for this request and never stored on the server. Copy both bundles before you leave this page.</p>
+    <button class="btn btn-primary" type="submit">Generate key pair</button>
+  </form>
+
+  {% if bundle %}
+    <section class="panel" aria-labelledby="keys-title">
+      <div class="panel-head">
+        <h2 id="keys-title">Your key bundles</h2>
+        <span class="tag accent">Generated</span>
+      </div>
+      <dl class="readout">
+        <dt>Fingerprint</dt>
+        <dd><code>{{ bundle.fingerprint }}</code></dd>
+      </dl>
+      <div class="key-block">
+        <label for="public-json">Public bundle &mdash; give this to the sender</label>
+        <pre class="codebox" id="public-json" tabindex="0">{{ bundle.public_json }}</pre>
+      </div>
+      <div class="key-block">
+        <label for="private-json">Private bundle &mdash; keep this for yourself</label>
+        <pre class="codebox" id="private-json" tabindex="0">{{ bundle.private_json }}</pre>
+      </div>
+      <div class="alert alert-warn" role="note" style="margin-top: var(--s5); margin-bottom: 0;">If you lose the private bundle, the file cannot be recovered. If someone else gets it, they can decrypt your transfer.</div>
+      <div class="btn-row" style="margin-top: var(--s5);">
+        <a class="btn btn-primary" href="{{ url_for('secure_sender') }}">Continue to secure sender</a>
+        <a class="btn" href="{{ url_for('secure_receiver') }}">I am the receiver</a>
+      </div>
+    </section>
+  {% else %}
+    <div class="empty" style="margin-top: var(--s5);">
+      <strong>No key pair yet</strong>
+      Generate one above, then copy the public bundle to whoever is sending you a file.
+    </div>
+  {% endif %}
+{% endblock %}

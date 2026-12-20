@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Multi-QR Transfer Lab &mdash; split, scan, rebuild{% endblock %}
+{% block content %}
+  <section class="hero">
+    <div>
+      <span class="eyebrow">Multi-QR transfer lab</span>
+      <h1>Split a file. Scan the pieces. Rebuild it exactly.</h1>
+      <p class="lede">A focused workspace for fragmenting files into QR codes and confirming secure reconstruction, with visible capacity, clear status, and verification at every step.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{ url_for('sender') }}">Open the splitter</a>
+        <a class="btn" href="{{ url_for('receiver') }}">Rebuild a file</a>
+      </div>
+    </div>
+    <aside class="instrument" aria-label="Capacity readout">
+      <div class="instrument-bar">
+        <span>Capacity monitor</span>
+        <span>Protocol v2</span>
+      </div>
+      <div class="instrument-body">
+        <div class="meters">
+          <div>
+            <div class="meter-label"><span>Puzzle payload budget</span><strong>5,600 B max</strong></div>
+            <div class="meter" role="img" aria-label="About 62 percent of the puzzle payload budget used by a typical 3.5 KB file"><div class="meter-fill"></div></div>
+          </div>
+          <div>
+            <div class="meter-label"><span>QR slots</span><strong>8 real + 1 decoy</strong></div>
+            <div class="ticks" aria-hidden="true">
+              <i class="filled"></i><i class="filled"></i><i class="filled"></i><i class="filled"></i>
+              <i class="filled"></i><i></i><i></i><i></i><i class="decoy"></i>
+            </div>
+          </div>
+        </div>
+        <div class="instrument-stats">
+          <div class="stat"><b>700 B</b><span>chunk size</span></div>
+          <div class="stat"><b>9</b><span>QR codes max</span></div>
+          <div class="stat"><b>AES-256</b><span>GCM, secure path</span></div>
+          <div class="stat"><b>SHA-256</b><span>integrity check</span></div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <div class="status-strip" aria-label="Workspace status">
+    <span><i class="dot" aria-hidden="true"></i>Pipeline ready</span>
+    <span>Encoder &middot; decoder &middot; verifier online</span>
+    <span>Secure path: direct + retrieval</span>
+    <span>Uploads limited to 10 MB</span>
+  </div>
+
+  <section class="section" aria-labelledby="flow-title">
+    <div class="section-head">
+      <h2 id="flow-title">One flow, three checkpoints</h2>
+      <p>Every transfer moves through the same three stages, and each stage shows you what it measured.</p>
+    </div>
+    <ol class="steps" style="list-style:none; margin:0; padding:0;">
+      <li class="step">
+        <span class="step-num">01 / ENCODE</span>
+        <h3>Split with visible capacity</h3>
+        <p>Pick a file. The splitter checks its compressed size against the 5,600-byte budget, cuts it into chunks, and generates the QR set with a decoy mixed in.</p>
+      </li>
+      <li class="step">
+        <span class="step-num">02 / SCAN</span>
+        <h3>Decode the pieces</h3>
+        <p>Upload every QR image from the set. The decoder reads each payload, checks that the fragments belong to the same transfer, and rejects anything incomplete.</p>
+      </li>
+      <li class="step">
+        <span class="step-num">03 / VERIFY</span>
+        <h3>Rebuild and hash-check</h3>
+        <p>Enter the order to join the pieces. A correct sequence returns the original bytes; anything else yields a clearly named generic placeholder file.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="paths-title">
+    <div class="section-head">
+      <h2 id="paths-title">Choose the right path</h2>
+      <p>Two separate pipelines share one workspace. Only one of them protects the file.</p>
+    </div>
+    <div class="paths">
+      <article class="panel path-card">
+        <span class="tag warn">Obfuscation &middot; not encryption</span>
+        <h2>Puzzle transfer</h2>
+        <p class="muted small">Hide a small file across QR codes so it is not obvious at a glance. Anyone who collects the codes can read it, so treat it as a demo.</p>
+        <ul>
+          <li>Compress, split into 700-byte chunks, add one decoy</li>
+          <li>Budget: 5,600 bytes across 8 real QR codes</li>
+          <li>Wrong order returns a generic dummy file</li>
+        </ul>
+        <div class="btn-row">
+          <a class="btn" href="{{ url_for('sender') }}">Open the splitter</a>
+          <a class="btn" href="{{ url_for('receiver') }}">Rebuild a file</a>
+        </div>
+      </article>
+      <article class="panel path-card secure">
+        <span class="tag accent">Encrypted &middot; AES-256-GCM</span>
+        <h2>Secure transfer</h2>
+        <p class="muted small">Compress, encrypt to the recipient's signed public key, and split only ciphertext across QR codes. The codes reveal nothing about the file.</p>
+        <ul>
+          <li>X25519 key exchange with Ed25519-signed bundles</li>
+          <li>Direct payload or opaque retrieval references</li>
+          <li>Single-use download links, expiry, and revocation</li>
+        </ul>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="{{ url_for('secure_keys') }}">Generate receiver keys</a>
+          <a class="btn" href="{{ url_for('secure_sender') }}">Secure send</a>
+          <a class="btn" href="{{ url_for('secure_receiver') }}">Secure receive</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <aside class="note-band" aria-label="Important note">
+    <strong>Read this before sharing a puzzle transfer</strong>
+    <span>The puzzle path hides and reassembles a file across QR codes. It is not encryption and does not control who can read the codes. Use the secure path for anything private.</span>
+  </aside>
+{% endblock %}

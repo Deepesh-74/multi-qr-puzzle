@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Secure sender &mdash; Multi-QR Transfer Lab{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block head %}
+<style>
+  .mode-fields[hidden] { display: none; }
+</style>
+{% endblock %}
+{% block content %}
+  <a class="crumb" href="{{ url_for('home') }}">&larr; Overview</a>
+  <header class="page-head">
+    <span class="eyebrow">Secure transfer &middot; step 02</span>
+    <h1>Encrypt and split a file</h1>
+    <p class="lede">The file is compressed, encrypted with AES-256-GCM to the recipient's public key, then split into fragments. Only ciphertext reaches the QR codes.</p>
+  </header>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="panel">
+    <div class="panel-head">
+      <h2>Transfer details</h2>
+      <span class="tag accent">AES-256-GCM</span>
+    </div>
+    <div class="field">
+      <label for="file">File to protect</label>
+      <input type="file" id="file" name="file" required>
+      <span class="hint">Up to 10 MB. Empty files are refused.</span>
+    </div>
+    <div class="field">
+      <label for="recipient_bundle">Recipient public key bundle</label>
+      <textarea id="recipient_bundle" name="recipient_bundle" required spellcheck="false" autocomplete="off" placeholder='{"algorithm": "X25519", ...}'>{{ request.form.get('recipient_bundle', '') }}</textarea>
+      <span class="hint">Paste the JSON public bundle from the receiver. A tampered or unsigned bundle is rejected.</span>
+    </div>
+
+    <fieldset>
+      <legend>Delivery mode</legend>
+      <label class="choice">
+        <input type="radio" name="mode" value="retrieval" {% if request.form.get('mode', 'retrieval') == 'retrieval' %}checked{% endif %}>
+        <span>
+          <strong>Retrieval references</strong>
+          <small>Each QR holds a short opaque reference. The receiver swaps references for fragments on this server. A decoy reference is mixed in.</small>
+        </span>
+      </label>
+      <label class="choice">
+        <input type="radio" name="mode" value="direct" {% if request.form.get('mode') == 'direct' %}checked{% endif %}>
+        <span>
+          <strong>Direct payload</strong>
+          <small>Each QR carries a chunk of encrypted data. The receiver decrypts locally with no server lookup.</small>
+        </span>
+      </label>
+    </fieldset>
+
+    <button class="btn btn-primary" type="submit">Encrypt and generate QR codes</button>
+  </form>
+
+  {% if result %}
+    <section class="panel" aria-labelledby="secure-ready-title">
+      <div class="panel-head">
+        <h2 id="secure-ready-title">QR code images</h2>
+        <span class="tag accent">{{ 'Direct payload' if result.mode == 'direct' else 'Retrieval references' }}</span>
+      </div>
+      <dl class="readout">
+        <dt>Transfer ID</dt>
+        <dd><code>{{ result.transfer_id }}</code></dd>
+        <dt>Delivery mode</dt>
+        <dd>{{ 'Direct payload' if result.mode == 'direct' else 'Retrieval references' }}</dd>
+        <dt>QR codes</dt>
+        <dd>{{ result.total_qrs }}</dd>
+        <dt>Recipient fingerprint</dt>
+        <dd><code>{{ result.fingerprint }}</code></dd>
+        <dt>Expires at</dt>
+        <dd class="mono-num">{{ result.expires_at }}</dd>
+      </dl>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{ result.download_zip_url }}">Download all QR images (ZIP)</a>
+        <a class="btn" href="{{ url_for('secure_receiver') }}">Go to secure receiver</a>
+      </div>
+      <ul class="qr-grid">
+        {% for qr in result.qr_images %}
+          <li class="qr-card">
+            <div class="qr-frame">
+              <img src="{{ qr.url }}" alt="Secure QR code {{ qr.filename }}" width="240" height="240" loading="lazy">
+            </div>
+            <span class="qr-name">{{ qr.filename }}</span>
+            <a class="btn btn-small" href="{{ qr.url }}" download="{{ qr.filename }}">Save PNG</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% else %}
+    <div class="empty" style="margin-top: var(--s5);">
+      <strong>No QR set yet</strong>
+      Paste the recipient's public bundle and choose a file to generate the encrypted set.
+    </div>
+  {% endif %}
+{% endblock %}

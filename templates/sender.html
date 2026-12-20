@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Puzzle sender &mdash; Multi-QR Transfer Lab{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+  <a class="crumb" href="{{ url_for('home') }}">&larr; Overview</a>
+  <header class="page-head">
+    <span class="eyebrow">Puzzle transfer &middot; step 01</span>
+    <h1>Encode a file into QR codes</h1>
+    <p class="lede">This path is obfuscation, not encryption. The file must compress to at most 5,600 bytes to fit across 8 QR codes, plus one decoy.</p>
+  </header>
+
+  <div class="alert alert-warn" role="note">Anyone who collects every QR code can rebuild this file. Use the secure sender for private data.</div>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="panel">
+    <div class="panel-head">
+      <h2>Source file</h2>
+      <span class="tag">max 5,600 B after compression</span>
+    </div>
+    <div class="field">
+      <label for="file">Pick a file to turn into QR codes</label>
+      <input type="file" id="file" name="file" required>
+      <span class="hint">Small text, JSON, or short notes work best. Oversized files are refused before any QR code is written.</span>
+    </div>
+    <button class="btn btn-primary" type="submit">Encode file</button>
+  </form>
+
+  {% if result %}
+    <section class="panel" aria-labelledby="ready-title">
+      <div class="panel-head">
+        <h2 id="ready-title">Transfer ready</h2>
+        <span class="tag accent">Encoded</span>
+      </div>
+      <table class="spec">
+        <tr><td>Transfer ID</td><td><code>{{ result.transfer_id }}</code></td></tr>
+        <tr><td>Original filename</td><td>{{ result.original_filename }}</td></tr>
+        <tr><td>QR codes</td><td>{{ result.total_qrs }} total ({{ result.real_chunk_count }} real plus 1 decoy)</td></tr>
+        <tr><td>Correct order</td><td><code>{{ result.correct_sequence }}</code></td></tr>
+        <tr><td>SHA-256</td><td><code>{{ result.original_sha256 }}</code></td></tr>
+      </table>
+      <div class="btn-row" style="margin-top: var(--s4);">
+        <a class="btn btn-primary" href="{{ url_for('download_qr_collection', transfer_id=result.transfer_id) }}">Download all QR images (ZIP)</a>
+        <a class="btn" href="{{ url_for('receiver') }}">Go to receiver</a>
+      </div>
+
+      <h3 style="margin-top: var(--s6); margin-bottom: var(--s2);">QR image set</h3>
+      <p class="muted small">Keep the correct order handy. The receiver needs it to join the pieces.</p>
+      <ul class="qr-grid">
+        {% for qr in result.qr_images %}
+          <li class="qr-card">
+            <div class="qr-frame">
+              <img src="{{ qr.url }}" alt="QR code {{ qr.filename }}" width="240" height="240" loading="lazy">
+            </div>
+            <span class="qr-name">{{ qr.filename }}</span>
+            <a class="btn btn-small" href="{{ qr.url }}" download="{{ qr.filename }}">Save PNG</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% else %}
+    <div class="empty" style="margin-top: var(--s5);">
+      <strong>No QR set yet</strong>
+      Upload a file above. Your QR images, transfer ID, and correct order will appear here.
+    </div>
+  {% endif %}
+{% endblock %}
