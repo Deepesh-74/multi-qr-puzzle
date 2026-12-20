@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Secure receiver &mdash; Multi-QR Transfer Lab{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block head %}
+<style>
+  .mode-fields[hidden] { display: none; }
+</style>
+{% endblock %}
+{% block content %}
+  <a class="crumb" href="{{ url_for('home') }}">&larr; Overview</a>
+  <header class="page-head">
+    <span class="eyebrow">Secure transfer &middot; step 03</span>
+    <h1>Decrypt and rebuild the file</h1>
+    <p class="lede">Paste your private bundle and supply the QR images or references from the sender. The manifest signature, key fingerprint, and ciphertext are all checked before a single byte is released.</p>
+  </header>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="panel" id="secure-receive-form">
+    <div class="panel-head">
+      <h2>Receive details</h2>
+      <span class="tag accent">Verified on server</span>
+    </div>
+
+    <fieldset>
+      <legend>Receive mode</legend>
+      <label class="choice">
+        <input type="radio" name="mode" value="direct" {% if request.form.get('mode', 'direct') == 'direct' %}checked{% endif %}>
+        <span>
+          <strong>Direct payload</strong>
+          <small>Upload the QR images. Encrypted chunks are read straight from the codes.</small>
+        </span>
+      </label>
+      <label class="choice">
+        <input type="radio" name="mode" value="retrieval" {% if request.form.get('mode') == 'retrieval' %}checked{% endif %}>
+        <span>
+          <strong>Retrieval references</strong>
+          <small>Paste the reference strings the sender shared. Each one is redeemed once.</small>
+        </span>
+      </label>
+    </fieldset>
+
+    <div class="field mode-fields" data-mode="direct">
+      <label for="qr_files">QR code images (.png, .jpg, .jpeg)</label>
+      <input type="file" id="qr_files" name="qr_files" accept=".png,.jpg,.jpeg,image/png,image/jpeg" multiple>
+      <span class="hint">Upload every QR image from the set in the direct mode.</span>
+    </div>
+
+    <div class="field mode-fields" data-mode="retrieval">
+      <label for="references">Paste retrieval references</label>
+      <textarea id="references" name="references" spellcheck="false" autocomplete="off" placeholder="ref_... ref_... ref_...">{{ request.form.get('references', '') }}</textarea>
+      <span class="hint">Separate references with spaces, commas, or new lines. Incomplete sets are rejected.</span>
+    </div>
+
+    <div class="field">
+      <label for="private_bundle">Your private key bundle</label>
+      <textarea id="private_bundle" name="private_bundle" required spellcheck="false" autocomplete="off" placeholder='{"algorithm": "X25519", ...}'>{{ request.form.get('private_bundle', '') }}</textarea>
+      <span class="hint">Stays with you. Never send this to the sender or put it in a QR code.</span>
+    </div>
+
+    <button class="btn btn-primary" type="submit">Decrypt and rebuild</button>
+  </form>
+
+  {% if result %}
+    <section class="panel" aria-labelledby="secure-done-title">
+      <div class="panel-head">
+        <h2 id="secure-done-title">Reconstruction completed</h2>
+        <span class="tag accent">Verified</span>
+      </div>
+      <dl class="readout">
+        <dt>Filename</dt>
+        <dd>{{ result.filename }}</dd>
+        <dt>Size</dt>
+        <dd class="mono-num">{{ result.size }} bytes</dd>
+      </dl>
+      <p class="muted small" style="margin-bottom: var(--s4);">Download links work once and expire after 15 minutes.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{ result.download_url }}">Download file</a>
+        <a class="btn" href="{{ url_for('secure_receiver') }}">Receive another</a>
+      </div>
+    </section>
+  {% else %}
+    <div class="empty" style="margin-top: var(--s5);">
+      <strong>No file decrypted yet</strong>
+      Choose a mode, add the QR images or references, and paste your private bundle to begin.
+    </div>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var form = document.getElementById("secure-receive-form");
+    if (!form) return;
+    var fields = form.querySelectorAll(".mode-fields");
+    function sync() {
+      var mode = (form.querySelector("input[name=mode]:checked") || {}).value || "direct";
+      fields.forEach(function (field) {
+        var active = field.dataset.mode === mode;
+        field.hidden = !active;
+        field.querySelectorAll("input, textarea").forEach(function (input) {
+          input.disabled = !active;
+        });
+      });
+    }
+    form.querySelectorAll("input[name=mode]").forEach(function (radio) {
+      radio.addEventListener("change", sync);
+    });
+    sync();
+  })();
+</script>
+{% endblock %}

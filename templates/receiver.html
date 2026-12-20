@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Puzzle receiver &mdash; Multi-QR Transfer Lab{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+  <a class="crumb" href="{{ url_for('home') }}">&larr; Overview</a>
+  <header class="page-head">
+    <span class="eyebrow">Puzzle transfer &middot; step 02 &ndash; 03</span>
+    <h1>Rebuild the original file</h1>
+    <p class="lede">Upload every QR image from the sender, enter the join order, and the decoder will verify the fragments and hand back the file.</p>
+  </header>
+
+  {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="panel">
+    <div class="panel-head">
+      <h2>Joined fragments</h2>
+      <span class="tag">2 to 9 images</span>
+    </div>
+    <div class="field">
+      <label for="sequence">QR numbers in join order</label>
+      <input type="text" id="sequence" name="sequence" required inputmode="numeric" autocomplete="off" placeholder="7 - 2 - 5 - 1" value="{{ request.form.get('sequence', '') }}">
+      <span class="hint">Use the correct order shown by the sender, separated by spaces or dashes, like 7 - 2 - 5 - 1.</span>
+    </div>
+    <div class="field">
+      <label for="qr_files">QR images from the sender (.png, .jpg, .jpeg)</label>
+      <input type="file" id="qr_files" name="qr_files" accept=".png,.jpg,.jpeg,image/png,image/jpeg" multiple required>
+      <span class="hint">Select the full set at once. Missing or duplicated fragments are rejected before reconstruction.</span>
+    </div>
+    <button class="btn btn-primary" type="submit">Rebuild file</button>
+  </form>
+
+  {% if result %}
+    <section class="panel" aria-labelledby="done-title">
+      <div class="panel-head">
+        <h2 id="done-title">{{ result.status }}</h2>
+        <span class="tag accent">Done</span>
+      </div>
+      <p class="muted small" style="margin-bottom: var(--s4);">The file is ready. Download links work once and expire after 15 minutes.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="{{ result.download_url }}">Download file</a>
+        <a class="btn" href="{{ url_for('receiver') }}">Rebuild another</a>
+      </div>
+    </section>
+  {% else %}
+    <div class="empty" style="margin-top: var(--s5);">
+      <strong>Nothing rebuilt yet</strong>
+      Fill in the order and upload the QR images to start reconstruction.
+    </div>
+  {% endif %}
+{% endblock %}

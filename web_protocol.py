@@ -10,6 +10,7 @@ import io
 import json
 import math
 import secrets
+import shutil
 import uuid
 import zlib
 from pathlib import Path
@@ -36,6 +37,13 @@ DECOY_CHUNKS = 1
 MIN_TOTAL_QRS = 2
 MAX_TOTAL_QRS = MAX_REAL_CHUNKS + DECOY_CHUNKS
 MAX_DECOMPRESSED_SIZE = 100 * 1024 * 1024  # 100 MB safety ceiling
+MAX_COMPRESSED_BYTES = MAX_REAL_CHUNKS * DEFAULT_CHUNK_SIZE
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # raw upload limit; distinct from compressed QR capacity
+
+
+def protocol_capacity_bytes(chunk_size: int = DEFAULT_CHUNK_SIZE) -> int:
+    """Return the maximum compressed payload size the QR set can carry."""
+    return MAX_REAL_CHUNKS * chunk_size
 
 SUPPORTED_DUMMY_EXTENSIONS: Set[str] = {
     ".json",
@@ -223,7 +231,7 @@ def generate_dummy_output_with_filename(original_filename: str) -> Tuple[str, by
     """
     safe_name = _validate_safe_filename(original_filename, source_context="generate_dummy_output")
     ext = Path(safe_name).suffix.lower()
-    download_filename = safe_name
+    download_filename = resolve_dummy_download_filename(safe_name)
 
     if ext == ".json":
         payload = (
@@ -340,10 +348,15 @@ def encode_web_transfer(
         raise ValueError(f"zlib compression error: {exc}") from exc
 
     total_real_chunks = math.ceil(len(compressed_bytes) / chunk_size)
+    capacity = protocol_capacity_bytes(chunk_size)
     if total_real_chunks > MAX_REAL_CHUNKS:
         raise ValueError(
-            f"Compressed data ({len(compressed_bytes)} bytes) requires {total_real_chunks} chunks "
-            f"at {chunk_size} bytes/chunk, exceeding the limit of {MAX_REAL_CHUNKS} real chunks."
+            f"This file compressed to {len(compressed_bytes):,} bytes, but the QR protocol can "
+            f"carry at most {capacity:,} bytes across {MAX_REAL_CHUNKS} real QR codes "
+            f"(chunk size {chunk_size} bytes). Text-like files shrink a lot with zlib; photos, "
+            f"PDFs, archives and already-compressed files usually do not. Try splitting the file "
+            f"first. The upload form still accepts up to {MAX_UPLOAD_BYTES // (1024 * 1024)} MB; "
+            f"this limit applies after compression."
         )
 
     real_chunks = [
@@ -357,10 +370,6 @@ def encode_web_transfer(
 
     transfer_id = str(uuid.uuid4())
     total_qrs = len(real_chunks) + DECOY_CHUNKS
-
-    # Use a transfer-specific subdirectory to isolate temporary outputs
-    transfer_dir = base_out_dir / transfer_id
-    transfer_dir.mkdir(parents=True, exist_ok=False)
 
     allocated_ids: Set[str] = set()
     correct_sequence: List[str] = []
@@ -377,7 +386,9 @@ def encode_web_transfer(
     # Shuffle using cryptographically strong randomness so file order never leaks the decoy
     secrets.SystemRandom().shuffle(payload_items)
 
-    generated_files: List[str] = []
+    # Build every payload and QR image in memory before touching the filesystem so a
+    # failure (for example a QR capacity overflow) cannot leave a half-written folder.
+    pending_images: List[Tuple[str, Any]] = []
     for item in payload_items:
         b64_data = base64.b64encode(item["bytes"]).decode("ascii")
         if base64.b64decode(b64_data.encode("ascii")) != item["bytes"]:
@@ -408,15 +419,27 @@ def encode_web_transfer(
             qr.make(fit=True)
         except (DataOverflowError, ValueError) as exc:
             raise ValueError(
-                f"Payload size ({len(payload_json)} bytes) exceeds maximum QR code capacity "
-                f"at error correction level M. Reduce chunk_size and try again."
+                f"A single QR payload would be {len(payload_json):,} bytes, which is larger than "
+                f"a QR code can hold at error correction level M (chunk size {chunk_size} bytes). "
+                f"Use a smaller chunk size."
             ) from exc
 
         img = qr.make_image(fill_color="black", back_color="white")
         qr_filename = f"qr_web_{transfer_id[:8]}_QR-{int(item['qr_id']):02d}.png"
-        out_path = transfer_dir / qr_filename
-        img.save(out_path, format="PNG")
-        generated_files.append(str(out_path))
+        pending_images.append((qr_filename, img))
+
+    # Write into a transfer-specific subdirectory; clean up on any write failure.
+    transfer_dir = base_out_dir / transfer_id
+    transfer_dir.mkdir(parents=True, exist_ok=False)
+    generated_files: List[str] = []
+    try:
+        for qr_filename, img in pending_images:
+            out_path = transfer_dir / qr_filename
+            img.save(out_path, format="PNG")
+            generated_files.append(str(out_path))
+    except Exception:
+        shutil.rmtree(transfer_dir, ignore_errors=True)
+        raise
 
     return {
         "web_protocol_version": WEB_PROTOCOL_VERSION,
@@ -1237,7 +1260,7 @@ if __name__ == "__main__":
 
             for unsupported_name in ["archive.zip", "binary.exe", "model.bin", "archive.tar"]:
                 dl_name, raw_bytes = generate_dummy_output_with_filename(unsupported_name)
-                self.assertEqual(dl_name, unsupported_name)
+                self.assertEqual(dl_name, resolve_dummy_download_filename(unsupported_name))
                 self.assertIn(b"GENERIC DUMMY PLACEHOLDER FILE", raw_bytes)
                 self.assertIn(unsupported_name.encode("utf-8"), raw_bytes)
 

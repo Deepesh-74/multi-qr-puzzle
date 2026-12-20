@@ -11,3 +11,6 @@ __pycache__/
 keys/
 secure_storage/
 web_generated_qr/
+secure_generated_qr/
+*.db-shm
+*.db-wal
